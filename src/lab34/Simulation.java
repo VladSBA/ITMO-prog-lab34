@@ -15,10 +15,17 @@ public class Simulation {
     private static final float BARN_VOLUME = 41f;
 
     private static final ArrayList<Recipe> recipes = new ArrayList<>(List.of(
+            new Recipe(Map.of(Grain.RICE, 0.10f), 60f / 1440, new Food(0.90f, "Рисовый хлеб")),
+            new Recipe(Map.of(Grain.BARLEY, 0.10f), 70f / 1440, new Food(0.87f, "Ячменный хлеб")),
+            new Recipe(Map.of(Grain.RICE, 0.05f, Grain.BARLEY, 0.05f), 75f / 1440, new Food(0.84f, "Хлеб «дружба»")),
+            new Recipe(Map.of(Grain.RICE, 0.04f), 12f / 1440, new Food(0.34f, "Рисовая лепёшка")),
+            new Recipe(Map.of(Grain.BARLEY, 0.04f), 12f / 1440, new Food(0.32f, "Ячменная лепёшка")),
+            new Recipe(Map.of(Grain.RICE, 0.02f, Grain.BARLEY, 0.02f), 15f / 1440, new Food(0.29f, "Лепёшка «дружба»")),
             new Recipe(Map.of(Grain.RICE, 0.06f), 20f / 1440, new Food(0.54f, "Рисовая каша")),
-            new Recipe(Map.of(Grain.BARLEY, 0.06f), 25f / 1440, new Food(0.51f, "Ячневая каша")),
+            new Recipe(Map.of(Grain.BARLEY, 0.06f), 25f / 1440, new Food(0.51f, "Ячменная каша")),
             new Recipe(Map.of(Grain.RICE, 0.03f, Grain.BARLEY, 0.03f), 35f / 1440, new Food(0.49f, "Каша «дружба»"))
     ));
+
 
     private final Person person;
     private final Cooker cooker;
