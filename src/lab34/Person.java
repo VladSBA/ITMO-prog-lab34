@@ -14,6 +14,9 @@ public class Person {
     }
 
     public void advanceTime(float days) {
+        if (getState() == State.DEAD)
+            return;
+
         float prevSatiety = satiety;
         satiety -= days;
 
