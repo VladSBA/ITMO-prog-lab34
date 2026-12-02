@@ -30,15 +30,13 @@ public class Person {
     }
 
     public State getState() {
-        return switch (Float.valueOf(satiety)) {
-            case Float s when s >= 2f -> State.BLOATED;
-            case Float s when s > 1.5f -> State.STUFFED;
-            case Float s when s >= 1f -> State.SATISFIED;
-            case Float s when s >= 0f -> State.NORMAL;
-            case Float s when s > -1f -> State.HUNGRY;
-            case Float s when s > DEATH_SATIETY -> State.STARVING;
-            default -> State.DEAD;
-        };
+        if (satiety >= 2f) return State.BLOATED;
+        if (satiety > 1.5f) return State.STUFFED;
+        if (satiety >= 1f) return State.SATISFIED;
+        if (satiety >= 0f) return State.NORMAL;
+        if (satiety > -1f) return State.HUNGRY;
+        if (satiety > DEATH_SATIETY) return State.STARVING;
+        return State.DEAD;
     }
 
     public enum State {
