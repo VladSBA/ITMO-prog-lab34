@@ -30,15 +30,16 @@ public class Simulation {
     private final Person person;
     private final Cooker cooker;
     private final GrainStorage barn;
+    private final Field field;
 
-    public Simulation() {
+    public Simulation(float yieldFactor) {
         person = new Person(3);
         cooker = new Cooker(1f, 1f);
         barn = new GrainStorage(BARN_VOLUME);
+        field = new Field(yieldFactor, FIELD_VOLUME);
     }
 
     public void simulateCultivation() {
-        Field field = new Field(1f, FIELD_VOLUME);
         field.plant(Grain.BARLEY, 6.7f);
         field.plant(Grain.RICE, 4.2f);
 
