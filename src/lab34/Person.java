@@ -2,34 +2,62 @@ package lab34;
 
 import lab34.Cooking.Food;
 
-public class Person {
+import java.util.Objects;
+
+/**
+ * Класс человека/персонажа. Может выполнять различные действия.
+ * Имеет состояние.
+ */
+public class Person extends Creature {
     private static final float DEATH_SATIETY = -5f;
+    private static final float MAX_SATIETY = 3f;
 
     private float satiety;
-    private float lifetime;
+    private final float hungerRate; // насколько быстро персонаж проголодается (1 = норма)
 
     public Person(float satiety) {
-        this.satiety = satiety;
-        lifetime = 0;
+        this(satiety, 1f);
     }
 
+    public Person(float satiety, float hungerRate) {
+        if (!(hungerRate > 0)) {
+            throw new IllegalArgumentException("Скорость голода должна быть положительной: " + hungerRate);
+        }
+        this.satiety = satiety;
+        this.hungerRate = hungerRate;
+    }
+
+    @Override
     public void advanceTime(float days) {
-        if (getState() == State.DEAD)
+        if (!(days >= 0)) {
+            throw new IllegalArgumentException("Время не может идти назад: " + days);
+        }
+        if (!isAlive())
             return;
 
         float prevSatiety = satiety;
-        satiety -= days;
+        satiety -= days * hungerRate;
 
-        if (getState() == State.DEAD) {
-            float curLifetime = Math.max(0f, Math.min(days, prevSatiety - DEATH_SATIETY));
-            lifetime += curLifetime;
+        if (!isAlive()) {
+            float daysToDeath = (prevSatiety - DEATH_SATIETY) / hungerRate;
+            addLifetime(Math.max(0f, Math.min(days, daysToDeath)));
         } else {
-            lifetime += days;
+            addLifetime(days);
         }
     }
 
+    @Override
     public void eat(Food food) {
-        satiety = Math.min(satiety + food.satiety(), 3);
+        Objects.requireNonNull(food, "food");
+        if (!isAlive()) {
+            throw new IllegalStateException("Мёртвый не может есть");
+        }
+        satiety = Math.min(satiety + food.satiety(), MAX_SATIETY);
+    }
+
+    @Override
+    public boolean isAlive() {
+        return getState() != State.DEAD;
     }
 
     public State getState() {
@@ -52,7 +80,22 @@ public class Person {
         DEAD
     }
 
-    public float getLifetime() {
-        return lifetime;
+    @Override
+    public boolean equals(Object o) {
+        if (!super.equals(o)) return false;
+        Person person = (Person) o;
+        return Float.compare(satiety, person.satiety) == 0
+                && Float.compare(hungerRate, person.hungerRate) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), satiety, hungerRate);
+    }
+
+    @Override
+    public String toString() {
+        return String.format("Person{state=%s, satiety=%.2f, hungerRate=%.2f, lifetime=%.2f}",
+                getState(), satiety, hungerRate, getLifetime());
     }
 }

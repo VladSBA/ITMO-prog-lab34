@@ -5,51 +5,66 @@ import lab34.cultivation.Plant;
 import lab34.cultivation.PlantStorage;
 
 import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
 
-public class GrainStorage implements PlantStorage {
-    private final float volume;
-    private float current;
-    private final HashMap<Grain, Float> inventory;
+/**
+ * Зернохранилище, амбар.
+ */
+public class GrainStorage extends SpaceHolder implements PlantStorage {
+    private final Map<Grain, Float> inventory;
 
     public GrainStorage(float volume) {
-        this.volume = volume;
-        current = 0;
+        super(volume);
         inventory = new HashMap<>();
     }
 
     @Override
-    public void put(Plant plant, float amount) {
-        put((Grain) plant, amount);
+    public String getName() {
+        return "Амбар";
+    }
+
+    @Override
+    public void put(Plant plant, float amount) throws NotEnoughSpaceException {
+        if (!(plant instanceof Grain grain)) {
+            throw new IllegalArgumentException("Амбар хранит только зерно, а не: " + plant);
+        }
+        put(grain, amount);
+    }
+
+    public void put(Grain grain, float amount) throws NotEnoughSpaceException {
+        occupy(amount);
+        inventory.merge(grain, amount, Float::sum);
     }
 
     @Override
     public boolean get(Plant plant, float amount) {
-        if (plant instanceof Grain grain && inventory.containsKey(plant)) {
-            inventory.replace(grain, inventory.get(grain) -  amount);
+        if (plant instanceof Grain grain && contains(grain, amount)) {
+            inventory.replace(grain, inventory.get(grain) - amount);
+            release(amount);
             return true;
         }
         return false;
     }
 
-    public float getAvailableSpace() {
-        return volume - current;
+    @Override
+    public float amountOf(Plant plant) {
+        return inventory.getOrDefault(plant, 0f);
     }
 
-    public void put(Grain grain, float amount) {
-        if (getAvailableSpace() < amount) {
-            throw new NotEnoughSpaceException("Amount cannot be greater than available space");
-        }
-
-        current += amount;
-        if (inventory.containsKey(grain)) {
-            inventory.replace(grain, inventory.get(grain) + amount);
-        } else {
-            inventory.put(grain, amount);
-        }
+    @Override
+    public boolean equals(Object o) {
+        if (!super.equals(o)) return false;
+        return inventory.equals(((GrainStorage) o).inventory);
     }
 
-    public boolean contains(Grain grain, float amount) {
-        return inventory.containsKey(grain) && inventory.get(grain) >= amount;
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), inventory);
     }
 
+    @Override
+    public String toString() {
+        return "GrainStorage{" + super.toString() + ", inventory=" + inventory + "}";
+    }
 }
