@@ -13,7 +13,7 @@ public class Person extends Creature {
     private static final float MAX_SATIETY = 3f;
 
     private float satiety;
-    private final float hungerRate; // насколько быстро персонаж проголодается (1 = норма)
+    private final float hungerRate; // насколько быстро персонаж проголодается
 
     public Person(float satiety) {
         this(satiety, 1f);
@@ -25,6 +25,12 @@ public class Person extends Creature {
         }
         this.satiety = satiety;
         this.hungerRate = hungerRate;
+    }
+
+    public void consumeSatiety(float amount) {
+        if (!(amount >= 0))
+            throw new IllegalArgumentException("Количество потребляемой сытости должно быть неотрицательным: " + amount);
+        satiety = Math.max(satiety - amount, DEATH_SATIETY);
     }
 
     @Override

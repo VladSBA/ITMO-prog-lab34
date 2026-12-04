@@ -37,6 +37,10 @@ public class GrainStorage extends SpaceHolder implements PlantStorage {
         inventory.merge(grain, amount, Float::sum);
     }
 
+    public Map<Grain, Float> getInventory() {
+        return Map.copyOf(inventory);
+    }
+
     @Override
     public boolean get(Plant plant, float amount) {
         if (plant instanceof Grain grain && contains(grain, amount)) {

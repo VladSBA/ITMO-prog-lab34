@@ -14,4 +14,6 @@ public class Main {
         simulation.simulateCultivation();
         simulation.simulateLife();
     }
+
+
 }

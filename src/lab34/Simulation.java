@@ -1,9 +1,6 @@
 package lab34;
 
-import lab34.Cooking.BurnedFoodException;
-import lab34.Cooking.Cooker;
-import lab34.Cooking.Food;
-import lab34.Cooking.Recipe;
+import lab34.Cooking.*;
 import lab34.cultivation.Field;
 import lab34.cultivation.Grain;
 import lab34.cultivation.Plant;
@@ -30,23 +27,38 @@ public class Simulation {
     private static final float RAID_CHANCE = 0.003f;
     private static final float RAID_MAX_LOSS = 0.3f;
 
-    private static final ArrayList<Recipe> recipes = new ArrayList<>(List.of(
-            new Recipe(Map.of(Grain.RICE, 0.10f), 60f / 1440, new Food(0.90f, "Рисовый хлеб")),
-            new Recipe(Map.of(Grain.BARLEY, 0.10f), 70f / 1440, new Food(0.87f, "Ячменный хлеб")),
-            new Recipe(Map.of(Grain.RICE, 0.05f, Grain.BARLEY, 0.05f), 75f / 1440, new Food(0.84f, "Хлеб «дружба»")),
-            new Recipe(Map.of(Grain.RICE, 0.04f), 12f / 1440, new Food(0.34f, "Рисовая лепёшка")),
-            new Recipe(Map.of(Grain.BARLEY, 0.04f), 12f / 1440, new Food(0.32f, "Ячменная лепёшка")),
-            new Recipe(Map.of(Grain.RICE, 0.02f, Grain.BARLEY, 0.02f), 15f / 1440, new Food(0.29f, "Лепёшка «дружба»")),
-            new Recipe(Map.of(Grain.RICE, 0.06f), 20f / 1440, new Food(0.54f, "Рисовая каша")),
-            new Recipe(Map.of(Grain.BARLEY, 0.06f), 25f / 1440, new Food(0.51f, "Ячменная каша")),
-            new Recipe(Map.of(Grain.RICE, 0.03f, Grain.BARLEY, 0.03f), 35f / 1440, new Food(0.49f, "Каша «дружба»"))
+    // Ограничения на количество дополнительных действий.
+    private static final int MIN_MAX_EXTRA_ACTIONS = 0;
+    private static final int MAX_MAX_EXTRA_ACTIONS = 3;
+
+    private static final ArrayList<Recipe> RECIPES = new ArrayList<>(List.of(
+            new Recipe(Map.of(Grain.RICE, 0.05f), 60f / 1440, new Food(0.90f, "Рисовый хлеб")),
+            new Recipe(Map.of(Grain.BARLEY, 0.05f), 70f / 1440, new Food(0.87f, "Ячменный хлеб")),
+            new Recipe(Map.of(Grain.RICE, 0.025f, Grain.BARLEY, 0.025f), 75f / 1440, new Food(0.84f, "Хлеб «дружба»")),
+            new Recipe(Map.of(Grain.RICE, 0.02f), 12f / 1440, new Food(0.34f, "Рисовая лепёшка")),
+            new Recipe(Map.of(Grain.BARLEY, 0.02f), 12f / 1440, new Food(0.32f, "Ячменная лепёшка")),
+            new Recipe(Map.of(Grain.RICE, 0.01f, Grain.BARLEY, 0.01f), 15f / 1440, new Food(0.29f, "Лепёшка «дружба»")),
+            new Recipe(Map.of(Grain.RICE, 0.03f), 20f / 1440, new Food(0.54f, "Рисовая каша")),
+            new Recipe(Map.of(Grain.BARLEY, 0.03f), 25f / 1440, new Food(0.51f, "Ячменная каша")),
+            new Recipe(Map.of(Grain.RICE, 0.015f, Grain.BARLEY, 0.015f), 35f / 1440, new Food(0.49f, "Каша «дружба»"))
     ));
 
+    private static final ArrayList<Action> MAIN_ACTIONS = new ArrayList<>(List.of(
+            new Action(8f / 24, 0.5f, "Лесозаготовки"),
+            new Action(8f / 24, 0.5f, "Прочие работы"),
+            new Action(6f / 24, 0.4f, "Ремонтные работы"),
+            new Action(9f / 24, 0.3f, "Заготовка зерна")
+    ));
+    private static final ArrayList<Action> EXTRA_ACTIONS = new ArrayList<>(List.of(
+            new Action(1.5f / 24, 0.08f, "Уборка"),
+            new Action(2f / 24, 0.12f, "Хозяйственные работы"),
+            new Action(2f / 24, 0f, "Наблюдение за окружающей обстановкой")
+    ));
 
     private final Random random;
     private final Person person;
     private final Cooker cooker;
-    private final PlantStorage barn;
+    private final GrainStorage barn;
     private final Field field;
 
     public Simulation(float yieldFactor, Random random) {
@@ -77,7 +89,9 @@ public class Simulation {
         }
     }
 
-    /** Сеет зерно; если на поле не хватает места, сеет сколько влезает */
+    /**
+     * Сеет зерно; если на поле не хватает места, сеет сколько влезает
+     */
     private void plant(Grain grain, float amount) {
         try {
             field.plant(grain, amount);
@@ -96,50 +110,72 @@ public class Simulation {
 
     public void simulateLife() {
         while (person.isAlive()) {
-            while (person.isAlive() && person.getState().compareTo(Person.State.NORMAL) >= 0) {
-                Optional<Recipe> recipe = findAvailableRecipe();
-                if (recipe.isEmpty())
-                    break;
-                cookAndEat(recipe.get());
-            }
+            float dayTime = 1f;
 
+            dayTime = cookAndEatWhileWanted(dayTime);
+            dayTime = performMainAction(dayTime);
             if (!person.isAlive())
                 break;
+            dayTime = cookAndEatWhileWanted(dayTime);
+            dayTime = performExtraActions(dayTime);
+            if (!person.isAlive())
+                break;
+            dayTime = cookAndEatWhileWanted(dayTime);
+            sleep(dayTime);
 
-            person.advanceTime(0.4f);
             maybeRatRaid();
+
+            System.out.printf("День %.0f закончился. Осталось: %s%n", person.getLifetime(), barn.getInventory());
         }
         System.out.printf("Еды хватило на %.2f дней%n", person.getLifetime());
     }
 
+    private float performMainAction(float dayTime) {
+        Action action = MAIN_ACTIONS.get(random.nextInt(MAIN_ACTIONS.size()));
+        action.perform(person);
+        return dayTime - action.getTime();
+    }
+
+    private float performExtraActions(float dayTime) {
+        int maxExtraActions = random.nextInt(MIN_MAX_EXTRA_ACTIONS, MAX_MAX_EXTRA_ACTIONS + 1);
+        int extraActionsCount = 0;
+        while (extraActionsCount++ < maxExtraActions && person.isAlive() && person.getState().compareTo(Person.State.NORMAL) <= 0 && dayTime >= 10f / 24) {
+            Action action = EXTRA_ACTIONS.get(random.nextInt(EXTRA_ACTIONS.size()));
+            action.perform(person);
+
+            dayTime -= action.getTime();
+        }
+
+        return dayTime;
+    }
+
+    private void sleep(float dayTime) {
+        Action action = new Action(dayTime, 0f, "Сон");
+        action.perform(person);
+    }
+
+    private float cookAndEatWhileWanted(float dayTime) {
+        while (person.isAlive() && person.getState().compareTo(Person.State.NORMAL) >= 0 && dayTime > 0f) {
+            Optional<Recipe> recipe = findAvailableRecipe();
+            if (recipe.isEmpty())
+                break;
+
+            CookAndEatAction action = new CookAndEatAction(cooker, recipe.get(), barn);
+            action.perform(person);
+
+            dayTime -= recipe.get().time();
+        }
+
+        return dayTime;
+    }
+
     private Optional<Recipe> findAvailableRecipe() {
-        return recipes.stream().filter(this::hasIngredients).findFirst();
+        return RECIPES.stream().filter(this::hasIngredients).findFirst();
     }
 
     private boolean hasIngredients(Recipe recipe) {
         return recipe.ingredients().entrySet().stream()
                 .allMatch(e -> e.getKey() instanceof Plant plant && barn.contains(plant, e.getValue()));
-    }
-
-    private void cookAndEat(Recipe recipe) {
-        for (var entry : recipe.ingredients().entrySet()) {
-            if (!(entry.getKey() instanceof Plant plant) || !barn.get(plant, entry.getValue())) {
-                throw new IllegalStateException("Не удалось достать %s из амбара".formatted(entry.getKey()));
-            }
-            cooker.put(entry.getKey(), entry.getValue());
-        }
-
-        try {
-            Food meal = cooker.cook(person, recipe);
-            if (!person.isAlive()) {
-                System.out.printf("День %.1f. Умер, пока готовил: %s%n", person.getLifetime(), meal.name());
-                return;
-            }
-            person.eat(meal);
-            System.out.printf("День %.1f. Приготовил и съел %s, состояние: %s%n", person.getLifetime(), meal.name(), person.getState());
-        } catch (BurnedFoodException e) {
-            System.out.printf("День %.1f. %s%n", person.getLifetime(), e.getMessage());
-        }
     }
 
     private void maybeRatRaid() {
