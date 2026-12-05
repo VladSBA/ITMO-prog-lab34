@@ -4,7 +4,6 @@ import lab34.Cooking.*;
 import lab34.cultivation.Field;
 import lab34.cultivation.Grain;
 import lab34.cultivation.Plant;
-import lab34.cultivation.PlantStorage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -121,7 +120,7 @@ public class Simulation {
             if (!person.isAlive())
                 break;
             dayTime = cookAndEatWhileWanted(dayTime);
-            sleep(dayTime);
+            sleep((float) (Math.ceil(person.getLifetime()) - person.getLifetime()));
 
             maybeRatRaid();
 
@@ -141,6 +140,8 @@ public class Simulation {
         int extraActionsCount = 0;
         while (extraActionsCount++ < maxExtraActions && person.isAlive() && person.getState().compareTo(Person.State.NORMAL) <= 0 && dayTime >= 10f / 24) {
             Action action = EXTRA_ACTIONS.get(random.nextInt(EXTRA_ACTIONS.size()));
+            if (dayTime - action.getTime() < 7f / 24)
+                break;
             action.perform(person);
 
             dayTime -= action.getTime();
