@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.stream.Collectors;
 
 /**
  * Симуляция, где происходят все действия.
@@ -48,17 +49,22 @@ public class Simulation {
             new Action(6f / 24, 0.4f, "Ремонтные работы"),
             new Action(9f / 24, 0.3f, "Заготовка зерна")
     ));
-    private static final ArrayList<Action> EXTRA_ACTIONS = new ArrayList<>(List.of(
-            new Action(1.5f / 24, 0.08f, "Уборка"),
-            new Action(2f / 24, 0.12f, "Хозяйственные работы"),
-            new Action(2f / 24, 0f, "Наблюдение за окружающей обстановкой")
-    ));
+
+    private static final String[] OBSERVATIONS = {
+            "всё спокойно",
+            "ветер меняется",
+            "у амбара видны следы крыс",
+            "небо затягивает тучами",
+            "над полем кружат птицы"
+    };
 
     private final Random random;
     private final Person person;
     private final Cooker cooker;
     private final GrainStorage barn;
     private final Field field;
+    // не static: анонимный класс внутри использует random симуляции
+    private final ArrayList<Action> extraActions;
 
     public Simulation(float yieldFactor, Random random) {
         this.random = random;
@@ -71,14 +77,44 @@ public class Simulation {
         barn = new GrainStorage(BARN_VOLUME);
         field = new Field(yieldFactor, FIELD_VOLUME);
 
+        extraActions = new ArrayList<>(List.of(
+                new Action(1.5f / 24, 0.08f, "Уборка"),
+                new Action(2f / 24, 0.12f, "Хозяйственные работы"),
+                // Анонимный класс: обычное действие, но после него персонаж что-то случайно замечает
+                new Action(2f / 24, 0f, "Наблюдение за окружающей обстановкой") {
+                    @Override
+                    public void perform(Person performer) {
+                        super.perform(performer);
+                        System.out.println("    Заметил: " + OBSERVATIONS[random.nextInt(OBSERVATIONS.length)]);
+                    }
+                }
+        ));
+
         System.out.println(person);
         System.out.println(cooker);
         System.out.println(field);
     }
 
     public void simulateCultivation() {
-        plant(Grain.BARLEY, BARLEY_SEED * seedVariation());
-        plant(Grain.RICE, RICE_SEED * seedVariation());
+        // Что сеять и сколько в среднем
+        // Новая культура — это одна строка в списке
+        class Seed {
+            private final Grain grain;
+            private final float baseAmount;
+
+            Seed(Grain grain, float baseAmount) {
+                this.grain = grain;
+                this.baseAmount = baseAmount;
+            }
+
+            void sow() {
+                plant(grain, baseAmount * seedVariation());
+            }
+        }
+
+        for (Seed seed : List.of(new Seed(Grain.BARLEY, BARLEY_SEED), new Seed(Grain.RICE, RICE_SEED))) {
+            seed.sow();
+        }
 
         Field.YieldStatus yieldStatus = field.yield(barn);
         if (yieldStatus == Field.YieldStatus.NOT_ENOUGH_SPACE) {
@@ -108,66 +144,84 @@ public class Simulation {
     }
 
     public void simulateLife() {
-        while (person.isAlive()) {
-            float dayTime = 1f;
-
-            dayTime = cookAndEatWhileWanted(dayTime);
-            dayTime = performMainAction(dayTime);
-            if (!person.isAlive())
-                break;
-            dayTime = cookAndEatWhileWanted(dayTime);
-            dayTime = performExtraActions(dayTime);
-            if (!person.isAlive())
-                break;
-            dayTime = cookAndEatWhileWanted(dayTime);
-            sleep((float) (Math.ceil(person.getLifetime()) - person.getLifetime()));
-
+        while (new Day().live()) {
             maybeRatRaid();
 
-            System.out.printf("День %.0f закончился. Осталось: %s%n", person.getLifetime(), barn.getInventory());
+            System.out.printf("День %.0f закончился. Осталось: %s%n", person.getLifetime(), inventoryText());
         }
         System.out.printf("Еды хватило на %.2f дней%n", person.getLifetime());
     }
 
-    private float performMainAction(float dayTime) {
-        Action action = MAIN_ACTIONS.get(random.nextInt(MAIN_ACTIONS.size()));
-        action.perform(person);
-        return dayTime - action.getTime();
-    }
+    /**
+     * Один день из жизни.
+     * Внутренний (не static) класс: напрямую использует person, barn, cooker, random и рецепты.
+     */
+    private class Day {
+        private float timeLeft = 1f;
 
-    private float performExtraActions(float dayTime) {
-        int maxExtraActions = random.nextInt(MIN_MAX_EXTRA_ACTIONS, MAX_MAX_EXTRA_ACTIONS + 1);
-        int extraActionsCount = 0;
-        while (extraActionsCount++ < maxExtraActions && person.isAlive() && person.getState().compareTo(Person.State.NORMAL) <= 0 && dayTime >= 10f / 24) {
-            Action action = EXTRA_ACTIONS.get(random.nextInt(EXTRA_ACTIONS.size()));
-            if (dayTime - action.getTime() < 7f / 24)
-                break;
-            action.perform(person);
-
-            dayTime -= action.getTime();
+        /**
+         * @return true, если персонаж пережил день
+         */
+        boolean live() {
+            cookAndEatWhileWanted();
+            if (!person.isAlive())
+                return false;
+            performMainAction();
+            if (!person.isAlive())
+                return false;
+            cookAndEatWhileWanted();
+            performExtraActions();
+            if (!person.isAlive())
+                return false;
+            cookAndEatWhileWanted();
+            if (!person.isAlive())
+                return false;
+            sleep();
+            return person.isAlive();
         }
 
-        return dayTime;
-    }
-
-    private void sleep(float dayTime) {
-        Action action = new Action(dayTime, 0f, "Сон");
-        action.perform(person);
-    }
-
-    private float cookAndEatWhileWanted(float dayTime) {
-        while (person.isAlive() && person.getState().compareTo(Person.State.NORMAL) >= 0 && dayTime > 0f) {
-            Optional<Recipe> recipe = findAvailableRecipe();
-            if (recipe.isEmpty())
-                break;
-
-            CookAndEatAction action = new CookAndEatAction(cooker, recipe.get(), barn);
+        private void performMainAction() {
+            Action action = MAIN_ACTIONS.get(random.nextInt(MAIN_ACTIONS.size()));
             action.perform(person);
-
-            dayTime -= recipe.get().time();
+            timeLeft -= action.getTime();
         }
 
-        return dayTime;
+        private void performExtraActions() {
+            int maxExtraActions = random.nextInt(MIN_MAX_EXTRA_ACTIONS, MAX_MAX_EXTRA_ACTIONS + 1);
+            int extraActionsCount = 0;
+            while (extraActionsCount++ < maxExtraActions && person.isAlive() && person.getState().compareTo(Person.State.NORMAL) <= 0 && timeLeft >= 10f / 24) {
+                Action action = extraActions.get(random.nextInt(extraActions.size()));
+                if (timeLeft - action.getTime() < 7f / 24)
+                    break;
+                action.perform(person);
+
+                timeLeft -= action.getTime();
+            }
+        }
+
+        private void sleep() {
+            Action action = new Action((float) (Math.ceil(person.getLifetime()) - person.getLifetime()), 0f, "Сон");
+            action.perform(person);
+        }
+
+        private void cookAndEatWhileWanted() {
+            while (person.isAlive() && person.getState().compareTo(Person.State.NORMAL) >= 0 && timeLeft > 0f) {
+                Optional<Recipe> recipe = findAvailableRecipe();
+                if (recipe.isEmpty())
+                    break;
+
+                CookAndEatAction action = new CookAndEatAction(cooker, recipe.get(), barn);
+                action.perform(person);
+
+                timeLeft -= recipe.get().time();
+            }
+        }
+    }
+
+    private String inventoryText() {
+        return barn.getInventory().entrySet().stream()
+                .map(e -> "%s=%.2f".formatted(e.getKey(), e.getValue()))
+                .collect(Collectors.joining(", "));
     }
 
     private Optional<Recipe> findAvailableRecipe() {

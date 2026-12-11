@@ -38,7 +38,9 @@ public class Action {
 
     @Override
     public boolean equals(Object o) {
-        if (!(o instanceof Action action)) return false;
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false; // не instanceof: иначе equals ломается для наследников
+        Action action = (Action) o;
         return Float.compare(time, action.time) == 0 && Float.compare(consumption, action.consumption) == 0 && Objects.equals(name, action.name);
     }
 

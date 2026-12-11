@@ -5,6 +5,8 @@ import lab34.Person;
 import lab34.cultivation.Plant;
 import lab34.cultivation.PlantStorage;
 
+import java.util.Objects;
+
 public class CookAndEatAction extends Action {
     private final Cooker cooker;
     private final Recipe recipe;
@@ -42,5 +44,22 @@ public class CookAndEatAction extends Action {
             }
             cooker.put(entry.getKey(), entry.getValue());
         }
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (!super.equals(o)) return false;
+        CookAndEatAction that = (CookAndEatAction) o;
+        return cooker.equals(that.cooker) && recipe.equals(that.recipe) && ingredientStorage.equals(that.ingredientStorage);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), cooker, recipe, ingredientStorage);
+    }
+
+    @Override
+    public String toString() {
+        return "CookAndEatAction{" + super.toString() + ", recipe=" + recipe + "}";
     }
 }

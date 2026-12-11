@@ -4,7 +4,7 @@ import lab34.cultivation.Grain;
 import lab34.cultivation.Plant;
 import lab34.cultivation.PlantStorage;
 
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -16,7 +16,7 @@ public class GrainStorage extends SpaceHolder implements PlantStorage {
 
     public GrainStorage(float volume) {
         super(volume);
-        inventory = new HashMap<>();
+        inventory = new EnumMap<>(Grain.class);
     }
 
     @Override
@@ -38,7 +38,7 @@ public class GrainStorage extends SpaceHolder implements PlantStorage {
     }
 
     public Map<Grain, Float> getInventory() {
-        return Map.copyOf(inventory);
+        return new EnumMap<>(inventory); // копия, порядок по объявлению enum
     }
 
     @Override
